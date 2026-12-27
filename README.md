@@ -1,75 +1,60 @@
 # dbt Crypto Analytics
 
-dbt project for crypto market analytics on public blockchain data (BigQuery).
+A small dbt project for crypto transaction analytics. It runs **credential-free
+on DuckDB** from a synthetic seed fixture so the models and data tests execute
+locally and in CI; point the profile at a real warehouse (e.g. BigQuery) for
+production data.
 
-## Features
+> The data in `seeds/raw_transactions.csv` is a small **synthetic fixture**
+> (dummy addresses, 7 transactions over 2 days). It is not mainnet data.
 
-- Incremental fact/dimension models for on-chain transactions
-- Automated data quality tests (schema + data quality)
-- dbt docs for documentation generation
-- Targets Keyrock (Senior Data Engineer) and CoinGate/Zable requirements
+## Models
+
+| Layer | Model | Description |
+|-------|-------|-------------|
+| Staging | `stg_transactions` (`models/stg/`) | Typed transaction rows with derived `volume_usd` |
+| Mart | `fact_daily_tx_volume` (`models/mart/`) | Daily per-asset tx count, amount, USD volume, gas fees |
+| Mart | `dim_addresses` (`models/mart/`) | One row per address with first/last seen date and total volume |
 
 ## Project Structure
 
 ```
 dbt-crypto-analytics/
-├── dbt_project.yml         # Project configuration
-├── profiles.yml.example    # Profile template
-├── README.md               # This file
+├── dbt_project.yml
+├── profiles.yml            # local DuckDB profile (no credentials)
 ├── models/
-│   ├── stg/                # Staging models
-│   ├── mart/               # Mart/analytics models
-│   └── schema.yml          # Model schema definitions + tests
-├── analyses/               # Ad-hoc SQL analyses
-├── macros/                 # Custom dbt macros
-├── tests/                  # Generic tests
-└── snapshots/              # Slowly changing dimensions
+│   ├── stg/stg_transactions.sql
+│   ├── mart/fact_daily_tx_volume.sql
+│   ├── mart/dim_addresses.sql
+│   └── schema.yml          # model definitions + schema tests
+├── seeds/raw_transactions.csv
+├── tests/
+│   ├── assert_positive_daily_volume.sql
+│   └── test_dbt_models.py   # runs dbt build, asserts mart values
+└── requirements.txt
 ```
 
 ## Getting Started
 
-### Prerequisites
-
-- Python 3.10+
-- dbt-core >= 1.8
-- dbt-bigquery >= 1.8
-- BigQuery service account with project access
-
-### Install
-
 ```bash
-pip install dbt-bigquery
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt          # dbt-core + dbt-duckdb + pytest
+
+dbt build --profiles-dir . --project-dir .   # seeds + models + 16 schema tests + 1 singular test
+pytest -q                                     # runs dbt build and checks the mart values
 ```
 
-### Configure
+`dbt build` writes `target/crypto_analytics.duckdb` (gitignored). To use a real
+warehouse, replace the `profiles.yml` output with your adapter and load real
+data into the seed/source tables.
 
-```bash
-cp profiles.yml.example ~/.dbt/profiles.yml
-# Edit ~/.dbt/profiles.yml with your GCP project ID and dataset
-```
+## Notes / Limits
 
-### Run
-
-```bash
-dbt debug           # Validate connection
-dbt build           # Run models + tests
-dbt docs generate   # Generate documentation
-dbt docs serve      # Serve docs locally
-```
-
-## Data Model
-
-| Layer | Models | Description |
-|-------|--------|-------------|
-| Staging | `stg_transactions`, `stg_blocks` | Raw → clean raw tables |
-| Mart | `fact_daily_tx_volume`, `dim_addresses` | Aggregated analytics |
-
-## Lessons Learned
-
-- Incremental models require careful partition key management to avoid double-counting.
-- Tests (schema, uniqueness, referential integrity) catch data quality issues before production.
-- dbt docs provides a single source of truth for data consumers and auditors.
+- Scope is intentionally small and honest: a 2-day synthetic fixture, not a
+  warehouse deployment.
+- Incremental materialisations and snapshots from earlier drafts are not
+  implemented here; all models are view/table materialisations.
 
 ## License
 
-MIT
+Apache-2.0 — see [LICENSE](LICENSE). Copyright notice in [NOTICE](NOTICE).
