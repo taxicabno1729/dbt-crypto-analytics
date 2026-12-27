@@ -1,0 +1,7 @@
+dbt_crypto_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: target/crypto_analytics.duckdb
+      threads: 1

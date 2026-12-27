@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: Cleaned transaction rows from the raw_transactions seed with USD volume.
+    columns:
+      - name: tx_hash
+        description: Unique transaction hash
+        data_tests:
+          - unique
+          - not_null
+      - name: block_number
+        data_tests:
+          - not_null
+      - name: from_address
+        data_tests:
+          - not_null
+      - name: to_address
+        data_tests:
+          - not_null
+      - name: asset
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["WETH", "USDC"]
+      - name: volume_usd
+        data_tests:
+          - not_null
+
+  - name: fact_daily_tx_volume
+    description: Daily per-asset transaction count and volume.
+    columns:
+      - name: transaction_date
+        data_tests:
+          - not_null
+      - name: asset
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["WETH", "USDC"]
+      - name: tx_count
+        data_tests:
+          - not_null
+
+  - name: dim_addresses
+    description: One row per address seen in transactions.
+    columns:
+      - name: address
+        data_tests:
+          - unique
+          - not_null
+      - name: appearance_count
+        data_tests:
+          - not_null
